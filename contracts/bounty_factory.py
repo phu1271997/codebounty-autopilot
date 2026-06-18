@@ -23,13 +23,20 @@ class Contract(gl.Contract):
     submitted_by: TreeMap[u256, Address]
 
     def __init__(self, owner: Address, reputation_contract: Address, escrow_code: str):
-        self.owner = owner
-        self.reputation_contract = reputation_contract
+        self.owner = self._normalize_address(owner)
+        self.reputation_contract = self._normalize_address(reputation_contract)
         self.escrow_code = escrow_code
         self.next_bounty_id = u256(0)
 
     def _now_ts(self) -> u256:
         return u256(int(datetime.now(timezone.utc).timestamp()))
+
+    def _normalize_address(self, value) -> Address:
+        if hasattr(value, "as_bytes"):
+            return value
+        if isinstance(value, bytes):
+            return Address(value)
+        return Address(value)
 
     @gl.public.write.payable
     def create_bounty(
@@ -81,6 +88,7 @@ class Contract(gl.Contract):
 
     @gl.public.write
     def register_submission(self, bounty_id: u256, submitter: Address) -> None:
+        submitter = self._normalize_address(submitter)
         if not self.registered_escrows.get(gl.message.sender_address, False):
             raise gl.vm.UserError("Only registered escrows can register submissions")
         if self.bounties.get(bounty_id) != gl.message.sender_address:
@@ -107,6 +115,7 @@ class Contract(gl.Contract):
 
     @gl.public.view
     def is_registered_escrow(self, escrow: Address) -> bool:
+        escrow = self._normalize_address(escrow)
         return self.registered_escrows.get(escrow, False)
 
     @gl.public.view

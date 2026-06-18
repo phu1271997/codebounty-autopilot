@@ -65,7 +65,7 @@ class Contract(gl.Contract):
         factory_contract: Address,
     ):
         self.bounty_id = bounty_id
-        self.creator = creator
+        self.creator = self._normalize_address(creator)
         self.repo_url = repo_url
         self.issue_url = issue_url
         self.reward_amount = reward_amount
@@ -79,14 +79,21 @@ class Contract(gl.Contract):
         self.appeal_stake_total = u256(0)
         self.last_appeal_reason = ""
         self.is_funded = False
-        self.reputation_contract = reputation_contract
-        self.factory_contract = factory_contract
+        self.reputation_contract = self._normalize_address(reputation_contract)
+        self.factory_contract = self._normalize_address(factory_contract)
 
     def _now_ts(self) -> u256:
         return u256(int(datetime.now(timezone.utc).timestamp()))
 
     def _zero_address(self) -> Address:
         return Address("0x0000000000000000000000000000000000000000")
+
+    def _normalize_address(self, value) -> Address:
+        if hasattr(value, "as_bytes"):
+            return value
+        if isinstance(value, bytes):
+            return Address(value)
+        return Address(value)
 
     def _appeal_bond(self) -> u256:
         bond = self.reward_amount / u256(10)

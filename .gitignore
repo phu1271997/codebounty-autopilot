@@ -5,6 +5,8 @@ dist/
 .env.local
 coverage/
 __pycache__/
+.venv/
+artifacts/
 *.pyc
 *.pyo
 *.pyd

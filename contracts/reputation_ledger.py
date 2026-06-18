@@ -23,10 +23,18 @@ class Contract(gl.Contract):
     history: TreeMap[Address, DynArray[str]]
 
     def __init__(self, owner: Address):
-        self.owner = owner
+        self.owner = self._normalize_address(owner)
         self.factory_contract = Address("0x0000000000000000000000000000000000000000")
 
+    def _normalize_address(self, value) -> Address:
+        if hasattr(value, "as_bytes"):
+            return value
+        if isinstance(value, bytes):
+            return Address(value)
+        return Address(value)
+
     def _ensure_history(self, account: Address) -> None:
+        account = self._normalize_address(account)
         existing = self.history.get(account)
         if existing is None:
             self.history[account] = DynArray[str]()
@@ -43,10 +51,11 @@ class Contract(gl.Contract):
     def set_factory(self, factory_contract: Address) -> None:
         if gl.message.sender_address != self.owner:
             raise gl.vm.UserError("Only owner can configure factory")
-        self.factory_contract = factory_contract
+        self.factory_contract = self._normalize_address(factory_contract)
 
     @gl.public.write
     def record_success(self, contributor: Address, reward_amount: u256) -> None:
+        contributor = self._normalize_address(contributor)
         self._require_registered_escrow()
         self._ensure_history(contributor)
 
@@ -65,6 +74,7 @@ class Contract(gl.Contract):
 
     @gl.public.write
     def record_failure(self, contributor: Address) -> None:
+        contributor = self._normalize_address(contributor)
         self._require_registered_escrow()
         self._ensure_history(contributor)
 
@@ -83,22 +93,27 @@ class Contract(gl.Contract):
 
     @gl.public.view
     def get_reputation(self, account: Address) -> u256:
+        account = self._normalize_address(account)
         return self.scores.get(account, u256(0))
 
     @gl.public.view
     def get_total_earned(self, account: Address) -> u256:
+        account = self._normalize_address(account)
         return self.total_earned.get(account, u256(0))
 
     @gl.public.view
     def get_approved_count(self, account: Address) -> u256:
+        account = self._normalize_address(account)
         return self.approved_counts.get(account, u256(0))
 
     @gl.public.view
     def get_rejected_count(self, account: Address) -> u256:
+        account = self._normalize_address(account)
         return self.rejected_counts.get(account, u256(0))
 
     @gl.public.view
     def get_history_json(self, account: Address) -> str:
+        account = self._normalize_address(account)
         entries = self.history.get(account)
         if entries is None:
             return "[]"
