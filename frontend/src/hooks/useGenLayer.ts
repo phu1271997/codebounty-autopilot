@@ -23,7 +23,7 @@ export function useGenLayer() {
     error: null,
   });
 
-  const chain = CHAINS[NETWORK_ID];
+  const chain = CHAINS[NETWORK_ID as keyof typeof CHAINS];
 
   const readClient = useMemo(
     () =>

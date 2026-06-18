@@ -29,7 +29,7 @@ export function DashboardPage() {
 
       try {
         const total = (await readClient.readContract({
-          address: FACTORY_ADDRESS,
+          address: FACTORY_ADDRESS as `0x${string}`,
           functionName: factoryReadMethods.getBountyCount,
           args: [],
         })) as bigint;
@@ -38,7 +38,7 @@ export function DashboardPage() {
         const nextBounties = await Promise.all(
           ids.map(async (id) => {
             const escrowAddress = (await readClient.readContract({
-              address: FACTORY_ADDRESS,
+              address: FACTORY_ADDRESS as `0x${string}`,
               functionName: factoryReadMethods.getBounty,
               args: [id],
             })) as `0x${string}`;

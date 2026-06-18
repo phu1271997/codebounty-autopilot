@@ -344,7 +344,7 @@ export function BountyDetailPage() {
 
               {verdict.red_flags.length > 0 ? (
                 <div className="flex flex-wrap gap-2">
-                  {verdict.red_flags.map((flag) => (
+                  {verdict.red_flags.map((flag: string) => (
                     <span key={flag} className="rounded-full bg-ember/10 px-3 py-2 text-xs font-semibold text-ember">
                       {flag}
                     </span>

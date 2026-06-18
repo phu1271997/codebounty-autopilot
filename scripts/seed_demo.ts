@@ -70,7 +70,6 @@ async function waitForSuccess(client: ReturnType<typeof getClient>, hash: `0x${s
     status: TransactionStatus.ACCEPTED,
     retries: 200,
     interval: 5_000,
-    fullTransaction: true,
   });
 
   if (

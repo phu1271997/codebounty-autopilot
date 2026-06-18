@@ -4,6 +4,7 @@ import { ArrowRight, Search } from "lucide-react";
 import { useGenLayer } from "@/hooks/useGenLayer";
 import { useBounties } from "@/hooks/useBounties";
 import { formatGenFromWei } from "@/lib/format";
+import type { BountySummary } from "@/lib/types";
 
 export function HomePage() {
   const { readClient } = useGenLayer();
@@ -12,7 +13,7 @@ export function HomePage() {
   const [rewardFloor, setRewardFloor] = useState("");
   const deferredRepoFilter = useDeferredValue(repoFilter);
 
-  const filteredBounties = bounties.filter((bounty) => {
+  const filteredBounties = bounties.filter((bounty: BountySummary) => {
     const repoMatches =
       deferredRepoFilter.trim() === "" ||
       bounty.repo_url.toLowerCase().includes(deferredRepoFilter.trim().toLowerCase()) ||
@@ -110,7 +111,7 @@ export function HomePage() {
 
       {!isLoading && !error ? (
         <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {filteredBounties.map((bounty) => (
+          {filteredBounties.map((bounty: BountySummary) => (
             <article key={bounty.bounty_id} className="panel flex h-full flex-col p-6">
               <div className="flex items-start justify-between gap-4">
                 <div>

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { createAccount, createClient } from "genlayer-js";
 import { localnet, studionet, testnetAsimov, testnetBradbury } from "genlayer-js/chains";
-import type { DecodedDeployData, GenLayerChain, TransactionHash } from "genlayer-js/types";
+import type { CalldataEncodable, DecodedDeployData, TransactionHash } from "genlayer-js/types";
 import { TransactionStatus, ExecutionResult } from "genlayer-js/types";
 
 const ROOT = process.cwd();
@@ -42,7 +42,6 @@ async function waitForSuccess(client: ReturnType<typeof getClient>, hash: `0x${s
     status: TransactionStatus.ACCEPTED,
     retries: 200,
     interval: 5_000,
-    fullTransaction: true,
   });
 
   if (
@@ -58,7 +57,7 @@ async function waitForSuccess(client: ReturnType<typeof getClient>, hash: `0x${s
 async function deployContract(
   client: ReturnType<typeof getClient>,
   contractPath: string,
-  args: unknown[],
+  args: CalldataEncodable[],
 ) {
   const code = new Uint8Array(readFileSync(path.resolve(CONTRACTS_DIR, contractPath)));
 
@@ -94,7 +93,7 @@ async function main() {
     account.address,
     reputation.address,
     escrowCode,
-  ]);
+  ] as CalldataEncodable[]);
 
   console.log("Linking ReputationLedger to BountyFactory...");
   const linkHash = await client.writeContract({

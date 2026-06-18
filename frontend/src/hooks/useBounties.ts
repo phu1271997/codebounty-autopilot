@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { CalldataEncodable } from "genlayer-js/types";
 import { FACTORY_ADDRESS } from "@/lib/config";
 import { escrowReadMethods, factoryReadMethods } from "@/lib/contracts";
 import type { BountySummary } from "@/lib/types";
@@ -7,7 +8,7 @@ type ReadClient = {
   readContract: (args: {
     address: `0x${string}`;
     functionName: string;
-    args?: unknown[];
+    args?: CalldataEncodable[];
   }) => Promise<unknown>;
 };
 
@@ -44,7 +45,7 @@ export function useBounties(readClient: ReadClient | null): HookState {
       const nextBounties = await Promise.all(
         openIds.map(async (bountyId) => {
           const escrowAddress = (await readClient.readContract({
-            address: FACTORY_ADDRESS,
+            address: FACTORY_ADDRESS as `0x${string}`,
             functionName: factoryReadMethods.getBounty,
             args: [bountyId],
           })) as `0x${string}`;

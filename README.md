@@ -21,13 +21,14 @@ CodeBounty Autopilot only works if the contract itself can read live GitHub pull
 ## Architecture
 ```mermaid
 flowchart TD
-  UI["React Frontend"] --> Factory["BountyFactory"]
+  UI["React + Vite Frontend"] --> Factory["BountyFactory"]
   UI --> Escrow["BountyEscrow"]
   UI --> Rep["ReputationLedger"]
-  Factory --> Escrow
-  Escrow --> Rep
+  Factory -->|deploys + funds| Escrow
+  Escrow -->|registers submission| Factory
+  Escrow -->|success/failure| Rep
   Escrow --> GitHub["GitHub PR / Issue Pages"]
-  Escrow --> AI["GenLayer AI Consensus"]
+  Escrow --> AI["gl.nondet.exec_prompt"]
 ```
 
 ## Contracts
@@ -44,10 +45,32 @@ Per-bounty escrow, submission lifecycle, AI evaluation, and payout flow.
 Global bounty registry and escrow deployment entrypoint.
 
 ## Core Consensus Logic
-- Gather issue and PR evidence with `gl.nondet.web.render(...)`.
-- Review the submission with `gl.nondet.exec_prompt(...)`.
-- Use `gl.eq_principle.prompt_comparative(...)` for semantic validator agreement.
-- Settle deterministically into approved, rejected, or escalated states.
+The escrow owns the consensus-critical path:
+
+```python
+def leader_fn():
+    pr_content = gl.nondet.web.render(pr_url, mode="text")
+    issue_content = gl.nondet.web.render(issue_url, mode="text")
+    files_content = gl.nondet.web.render(pr_url + "/files", mode="text")
+    return gl.nondet.exec_prompt(prompt, response_format="json")
+
+def validator_fn(leader_result):
+    return gl.eq_principle.prompt_comparative(
+        leader_result,
+        principle=(
+            "Same verdict, score within ±15, and substantially the same red flags."
+        ),
+    )
+
+verdict = gl.vm.run_nondet_unsafe(leader_fn, validator_fn)
+```
+
+Flow:
+- Gather live issue, PR, and `/files` evidence with `gl.nondet.web.render(...)`.
+- Ask the on-chain reviewer for a structured scorecard with `gl.nondet.exec_prompt(...)`.
+- Use `gl.eq_principle.prompt_comparative(...)` so validators agree semantically, not byte-for-byte.
+- Settle deterministically into `APPROVED`, `REJECTED`, or `ESCALATED`.
+- Emit reputation updates only after consensus has already produced the final verdict.
 
 ## Bounty Lifecycle
 - `OPEN`
@@ -59,13 +82,14 @@ Global bounty registry and escrow deployment entrypoint.
 - `REFUNDED`
 
 ## Edge Cases
-- Dead PR URL or missing evidence
-- Private repo after submission
-- Zero-reward bounty rejection
-- Double submission protection
-- Deadline refund path
-- Appeal flow with extra skepticism
-- Self-bounty prevention
+- Dead PR URL or missing evidence becomes `NEEDS_HUMAN`, then `ESCALATED`
+- Private repo after submission follows the same escalation path
+- Zero-reward bounty creation reverts
+- Double submission is blocked once an escrow leaves `OPEN`
+- Deadline refund path is available to the creator after unresolved expiry
+- Appeal flow restakes 10% and re-runs review with stricter skepticism
+- Self-bounty attempts revert immediately
+- Unfunded escrows reject submissions until the factory funding transfer lands
 
 ## Frontend Experience
 - Marketplace page
@@ -75,23 +99,103 @@ Global bounty registry and escrow deployment entrypoint.
 - Appeal modal
 - Wallet connection and transaction feedback
 - Polling during AI review
+- Animated "AI Jury deliberating..." state while a review is pending
 
 ## Local Development
 ### Contracts
-Contract deployment and testing instructions will be added after the contract suite lands.
+Requirements:
+- Python 3.12+ for `genlayer-test`
+- Node 18+
+- Docker if you want full local Studio instead of direct-mode tests
+
+Install:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements-dev.txt
+```
+
+Fast contract checks:
+
+```bash
+python3 -m py_compile contracts/*.py tests/*.py
+pytest tests/ -v
+```
+
+If you want a GenLayer-compatible RPC locally, use GLSim or Studio:
+
+```bash
+glsim --port 4000 --validators 5
+# or
+genlayer init
+genlayer up
+```
 
 ### Frontend
-Frontend setup will be documented once the Vite app is scaffolded.
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Production build:
+
+```bash
+cd frontend
+npm run build
+```
 
 ### Environment Variables
-See `.env.example`.
+Copy `.env.example` to `.env` and fill at least:
+
+```bash
+GENLAYER_PRIVATE_KEY=0x...
+GENLAYER_NETWORK=localnet
+VITE_GENLAYER_NETWORK=localnet
+VITE_FACTORY_ADDRESS=0x...
+VITE_REPUTATION_ADDRESS=0x...
+```
 
 ## Deployment Guide
-1. Deploy `contracts/storage_test.py` to validate the environment.
-2. Deploy `contracts/reputation_ledger.py`.
-3. Deploy `contracts/bounty_factory.py`.
-4. Create bounty escrows through the factory.
-5. Configure the frontend with deployed addresses.
+1. Optionally deploy `contracts/storage_test.py` in Studio as a sanity check.
+2. Install root dependencies:
+
+```bash
+npm install
+```
+
+3. Deploy and wire contracts:
+
+```bash
+npm run deploy
+```
+
+This deploys:
+- `ReputationLedger`
+- `BountyFactory` with embedded `bounty_escrow.py` code
+- `set_factory(...)` call back into the reputation contract
+
+4. Copy the printed addresses into your frontend env:
+
+```bash
+VITE_FACTORY_ADDRESS=0x...
+VITE_REPUTATION_ADDRESS=0x...
+VITE_GENLAYER_NETWORK=localnet
+```
+
+5. Seed demo bounties:
+
+```bash
+npm run seed:demo
+```
+
+6. Start the frontend:
+
+```bash
+cd frontend
+npm run dev
+```
 
 ## Demo Script
 See `DEMO_VIDEO.md`.
@@ -100,9 +204,30 @@ See `DEMO_VIDEO.md`.
 - Demo URL: `TBD`
 - Demo Video: `TBD`
 
+## Project Structure
+```text
+contracts/
+  bounty_factory.py
+  bounty_escrow.py
+  reputation_ledger.py
+  storage_test.py
+frontend/
+  src/
+scripts/
+  deploy.ts
+  seed_demo.ts
+tests/
+  test_bounty_escrow.py
+  test_reputation.py
+```
+
+## Current Verification
+- `python3 -m py_compile contracts/*.py tests/*.py`
+- `npx tsc --noEmit`
+- `cd frontend && npm run build`
+
 ## Roadmap
 - Human arbitration fallback marketplace
 - Cross-chain bounty funding
 - Reputation weighting by repo quality
 - Private repo proof workflows
-
