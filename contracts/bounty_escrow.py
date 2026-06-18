@@ -28,6 +28,7 @@ class Contract(gl.Contract):
     ai_verdict: str
     appeal_count: u256
     appeal_stake_total: u256
+    last_appeal_reason: str
     reputation_contract: Address
     factory_contract: Address
 
@@ -56,6 +57,7 @@ class Contract(gl.Contract):
         self.ai_verdict = ""
         self.appeal_count = u256(0)
         self.appeal_stake_total = u256(0)
+        self.last_appeal_reason = ""
         self.reputation_contract = reputation_contract
         self.factory_contract = factory_contract
 
@@ -91,33 +93,11 @@ class Contract(gl.Contract):
             }
         )
 
-    @gl.public.write
-    def submit_pr(self, pr_url: str) -> None:
-        if self.status != "OPEN":
-            raise gl.vm.UserError("Bounty is not open for submissions")
-        if self._now_ts() > self.deadline_ts:
-            raise gl.vm.UserError("Submission deadline has passed")
-        if pr_url == "":
-            raise gl.vm.UserError("PR URL is required")
-        if gl.message.sender_address == self.creator:
-            raise gl.vm.UserError("Creator cannot submit to their own bounty")
-        if self.submitter != self._zero_address():
-            raise gl.vm.UserError("A submission already exists for this bounty")
-
-        self.submitter = gl.message.sender_address
-        self.pr_url = pr_url
-        self.status = "UNDER_REVIEW"
-
-    @gl.public.write
-    def evaluate(self) -> None:
-        if self.status != "UNDER_REVIEW":
-            raise gl.vm.UserError("Bounty not in review state")
-        if self.pr_url == "":
-            raise gl.vm.UserError("No PR submitted")
-
+    def _run_evaluation(self, extra_strict: bool) -> None:
         pr_url = self.pr_url
         issue_url = self.issue_url
         rubric = self.rubric
+        appeal_reason = self.last_appeal_reason
 
         def leader_fn():
             evidence = {}
@@ -146,6 +126,18 @@ class Contract(gl.Contract):
             if "issue_error" in evidence:
                 return json.loads(self._needs_human_result("Unable to read the original issue from GitHub"))
 
+            extra_instruction = ""
+            if extra_strict:
+                extra_instruction = f"""
+
+APPEAL CONTEXT:
+The contributor appealed this result with the following note:
+{appeal_reason}
+
+EXTRA STRICT PRINCIPLE:
+Be more skeptical. Reduce false positives by 50%. Require stronger evidence before approval.
+"""
+
             prompt = f"""You are a senior code reviewer evaluating a bug bounty submission.
 
 ORIGINAL ISSUE:
@@ -159,6 +151,7 @@ PULL REQUEST DIFF:
 
 DETAILED FILE CHANGES:
 {evidence.get('files', 'N/A')}
+{extra_instruction}
 
 Evaluate this PR on FOUR axes (0-25 each, total 0-100):
 1. CORRECTNESS — does it actually fix the stated issue?
@@ -185,15 +178,19 @@ Return JSON exactly:
             return gl.nondet.exec_prompt(prompt, response_format="json")
 
         def validator_fn(leader_result):
+            principle = (
+                "Two reviews agree if and only if: "
+                "(1) they reach the SAME final verdict (APPROVED/REJECTED/NEEDS_HUMAN), AND "
+                "(2) their total_score is within ±15 points, AND "
+                "(3) both identify substantially the same red_flags or both find none. "
+                "The exact wording of 'reasoning' is allowed to differ."
+            )
+            if extra_strict:
+                principle = principle + " In appeal rounds, validators should prefer rejection unless evidence is clearly strong."
+
             return gl.eq_principle.prompt_comparative(
                 leader_result,
-                principle=(
-                    "Two reviews agree if and only if: "
-                    "(1) they reach the SAME final verdict (APPROVED/REJECTED/NEEDS_HUMAN), AND "
-                    "(2) their total_score is within ±15 points, AND "
-                    "(3) both identify substantially the same red_flags or both find none. "
-                    "The exact wording of 'reasoning' is allowed to differ."
-                ),
+                principle=principle,
             )
 
         verdict = gl.vm.run_nondet_unsafe(leader_fn, validator_fn)
@@ -205,6 +202,31 @@ Return JSON exactly:
             self.status = "REJECTED"
         else:
             self.status = "ESCALATED"
+
+    @gl.public.write
+    def submit_pr(self, pr_url: str) -> None:
+        if self.status != "OPEN":
+            raise gl.vm.UserError("Bounty is not open for submissions")
+        if self._now_ts() > self.deadline_ts:
+            raise gl.vm.UserError("Submission deadline has passed")
+        if pr_url == "":
+            raise gl.vm.UserError("PR URL is required")
+        if gl.message.sender_address == self.creator:
+            raise gl.vm.UserError("Creator cannot submit to their own bounty")
+        if self.submitter != self._zero_address():
+            raise gl.vm.UserError("A submission already exists for this bounty")
+
+        self.submitter = gl.message.sender_address
+        self.pr_url = pr_url
+        self.status = "UNDER_REVIEW"
+
+    @gl.public.write
+    def evaluate(self) -> None:
+        if self.status != "UNDER_REVIEW":
+            raise gl.vm.UserError("Bounty not in review state")
+        if self.pr_url == "":
+            raise gl.vm.UserError("No PR submitted")
+        self._run_evaluation(False)
 
     @gl.public.write.payable
     def appeal(self, reason: str) -> None:
@@ -219,13 +241,9 @@ Return JSON exactly:
 
         self.appeal_count = self.appeal_count + u256(1)
         self.appeal_stake_total = self.appeal_stake_total + gl.message.value
+        self.last_appeal_reason = reason
         self.status = "UNDER_REVIEW"
-        self.ai_verdict = json.dumps(
-            {
-                "appeal_reason": reason,
-                "message": "Appeal submitted and awaiting stricter AI review",
-            }
-        )
+        self._run_evaluation(True)
 
     @gl.public.write
     def claim_reward(self) -> None:
@@ -277,6 +295,7 @@ Return JSON exactly:
                 "ai_verdict": self.ai_verdict,
                 "appeal_count": str(self.appeal_count),
                 "appeal_stake_total": str(self.appeal_stake_total),
+                "last_appeal_reason": self.last_appeal_reason,
                 "reputation_contract": str(self.reputation_contract),
                 "factory_contract": str(self.factory_contract),
                 "balance": str(self.balance),
