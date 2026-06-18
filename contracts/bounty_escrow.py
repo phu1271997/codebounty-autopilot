@@ -185,7 +185,16 @@ Return JSON exactly:
             return gl.nondet.exec_prompt(prompt, response_format="json")
 
         def validator_fn(leader_result):
-            return leader_result is not None
+            return gl.eq_principle.prompt_comparative(
+                leader_result,
+                principle=(
+                    "Two reviews agree if and only if: "
+                    "(1) they reach the SAME final verdict (APPROVED/REJECTED/NEEDS_HUMAN), AND "
+                    "(2) their total_score is within ±15 points, AND "
+                    "(3) both identify substantially the same red_flags or both find none. "
+                    "The exact wording of 'reasoning' is allowed to differ."
+                ),
+            )
 
         verdict = gl.vm.run_nondet_unsafe(leader_fn, validator_fn)
         self.ai_verdict = json.dumps(verdict)
