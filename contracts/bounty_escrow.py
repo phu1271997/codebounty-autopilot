@@ -74,6 +74,23 @@ class Contract(gl.Contract):
     def _payout_value(self) -> u256:
         return self.reward_amount + self.appeal_stake_total
 
+    def _needs_human_result(self, reason: str) -> str:
+        return json.dumps(
+            {
+                "verdict": "NEEDS_HUMAN",
+                "scores": {
+                    "correctness": 0,
+                    "security": 0,
+                    "code_quality": 0,
+                    "scope": 0,
+                },
+                "total_score": 0,
+                "reasoning": reason,
+                "red_flags": ["Evidence missing or unreadable"],
+                "confidence": 0,
+            }
+        )
+
     @gl.public.write
     def submit_pr(self, pr_url: str) -> None:
         if self.status != "OPEN":
@@ -97,7 +114,88 @@ class Contract(gl.Contract):
             raise gl.vm.UserError("Bounty not in review state")
         if self.pr_url == "":
             raise gl.vm.UserError("No PR submitted")
-        raise gl.vm.UserError("AI evaluation will be added in the next step")
+
+        pr_url = self.pr_url
+        issue_url = self.issue_url
+        rubric = self.rubric
+
+        def leader_fn():
+            evidence = {}
+
+            try:
+                pr_content = gl.nondet.web.render(pr_url, mode="text")
+                evidence["pr_diff"] = pr_content[:8000]
+            except Exception as exc:
+                evidence["pr_error"] = str(exc)
+
+            try:
+                issue_content = gl.nondet.web.render(issue_url, mode="text")
+                evidence["issue"] = issue_content[:3000]
+            except Exception as exc:
+                evidence["issue_error"] = str(exc)
+
+            files_url = pr_url + "/files"
+            try:
+                files_content = gl.nondet.web.render(files_url, mode="text")
+                evidence["files"] = files_content[:8000]
+            except Exception as exc:
+                evidence["files_error"] = str(exc)
+
+            if "pr_error" in evidence:
+                return json.loads(self._needs_human_result("Unable to read the PR diff from GitHub"))
+            if "issue_error" in evidence:
+                return json.loads(self._needs_human_result("Unable to read the original issue from GitHub"))
+
+            prompt = f"""You are a senior code reviewer evaluating a bug bounty submission.
+
+ORIGINAL ISSUE:
+{evidence.get('issue', 'N/A')}
+
+REVIEWER RUBRIC (set by bounty creator):
+{rubric}
+
+PULL REQUEST DIFF:
+{evidence.get('pr_diff', 'N/A')}
+
+DETAILED FILE CHANGES:
+{evidence.get('files', 'N/A')}
+
+Evaluate this PR on FOUR axes (0-25 each, total 0-100):
+1. CORRECTNESS — does it actually fix the stated issue?
+2. SECURITY — any vulnerabilities, malicious code, supply-chain risks?
+3. CODE_QUALITY — readability, tests, style consistency with repo
+4. SCOPE — does it stay on-scope or sneak in unrelated changes?
+
+Decision rules:
+- score >= 70 AND security >= 20 → "APPROVED"
+- security < 15 (suspicious code) → "REJECTED" regardless of total
+- evidence missing or unreadable → "NEEDS_HUMAN"
+- otherwise score < 70 → "REJECTED"
+
+Return JSON exactly:
+{{
+  "verdict": "APPROVED" | "REJECTED" | "NEEDS_HUMAN",
+  "scores": {{"correctness": int, "security": int, "code_quality": int, "scope": int}},
+  "total_score": int,
+  "reasoning": "2-4 sentence explanation citing specific code lines",
+  "red_flags": ["..."],
+  "confidence": int
+}}"""
+
+            return gl.nondet.exec_prompt(prompt, response_format="json")
+
+        def validator_fn(leader_result):
+            return leader_result is not None
+
+        verdict = gl.vm.run_nondet_unsafe(leader_fn, validator_fn)
+        self.ai_verdict = json.dumps(verdict)
+
+        if verdict["verdict"] == "APPROVED":
+            self.status = "APPROVED"
+        elif verdict["verdict"] == "REJECTED":
+            self.status = "REJECTED"
+        else:
+            self.status = "ESCALATED"
 
     @gl.public.write.payable
     def appeal(self, reason: str) -> None:
