@@ -14,6 +14,25 @@ class ChainRecipient:
         pass
 
 
+@gl.contract_interface
+class ReputationLedger:
+    class View:
+        pass
+
+    class Write:
+        def record_success(self, contributor: Address, reward_amount: u256) -> None: ...
+        def record_failure(self, contributor: Address) -> None: ...
+
+
+@gl.contract_interface
+class BountyFactory:
+    class View:
+        pass
+
+    class Write:
+        def register_submission(self, bounty_id: u256, submitter: Address) -> None: ...
+
+
 class Contract(gl.Contract):
     bounty_id: u256
     creator: Address
@@ -29,6 +48,7 @@ class Contract(gl.Contract):
     appeal_count: u256
     appeal_stake_total: u256
     last_appeal_reason: str
+    is_funded: bool
     reputation_contract: Address
     factory_contract: Address
 
@@ -58,6 +78,7 @@ class Contract(gl.Contract):
         self.appeal_count = u256(0)
         self.appeal_stake_total = u256(0)
         self.last_appeal_reason = ""
+        self.is_funded = False
         self.reputation_contract = reputation_contract
         self.factory_contract = factory_contract
 
@@ -75,6 +96,16 @@ class Contract(gl.Contract):
 
     def _payout_value(self) -> u256:
         return self.reward_amount + self.appeal_stake_total
+
+    @gl.public.write.payable
+    def fund_bounty(self) -> None:
+        if gl.message.sender_address != self.factory_contract:
+            raise gl.vm.UserError("Only the factory can fund this bounty")
+        if self.is_funded:
+            raise gl.vm.UserError("Bounty already funded")
+        if gl.message.value != self.reward_amount:
+            raise gl.vm.UserError("Incorrect reward funding amount")
+        self.is_funded = True
 
     def _needs_human_result(self, reason: str) -> str:
         return json.dumps(
@@ -198,8 +229,15 @@ Return JSON exactly:
 
         if verdict["verdict"] == "APPROVED":
             self.status = "APPROVED"
+            ReputationLedger(self.reputation_contract).emit(on="finalized").record_success(
+                self.submitter,
+                self.reward_amount,
+            )
         elif verdict["verdict"] == "REJECTED":
             self.status = "REJECTED"
+            ReputationLedger(self.reputation_contract).emit(on="finalized").record_failure(
+                self.submitter,
+            )
         else:
             self.status = "ESCALATED"
 
@@ -207,6 +245,8 @@ Return JSON exactly:
     def submit_pr(self, pr_url: str) -> None:
         if self.status != "OPEN":
             raise gl.vm.UserError("Bounty is not open for submissions")
+        if not self.is_funded:
+            raise gl.vm.UserError("Bounty funding is not finalized yet")
         if self._now_ts() > self.deadline_ts:
             raise gl.vm.UserError("Submission deadline has passed")
         if pr_url == "":
@@ -219,6 +259,10 @@ Return JSON exactly:
         self.submitter = gl.message.sender_address
         self.pr_url = pr_url
         self.status = "UNDER_REVIEW"
+        BountyFactory(self.factory_contract).emit(on="finalized").register_submission(
+            self.bounty_id,
+            self.submitter,
+        )
 
     @gl.public.write
     def evaluate(self) -> None:
@@ -296,6 +340,7 @@ Return JSON exactly:
                 "appeal_count": str(self.appeal_count),
                 "appeal_stake_total": str(self.appeal_stake_total),
                 "last_appeal_reason": self.last_appeal_reason,
+                "is_funded": self.is_funded,
                 "reputation_contract": str(self.reputation_contract),
                 "factory_contract": str(self.factory_contract),
                 "balance": str(self.balance),
