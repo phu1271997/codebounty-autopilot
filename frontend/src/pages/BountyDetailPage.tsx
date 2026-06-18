@@ -18,6 +18,8 @@ export function BountyDetailPage() {
   const [prUrl, setPrUrl] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isAppealOpen, setIsAppealOpen] = useState(false);
+  const [appealReason, setAppealReason] = useState("");
 
   const refresh = async () => {
     if (!FACTORY_ADDRESS || !readClient || !bountyId) {
@@ -71,6 +73,15 @@ export function BountyDetailPage() {
       return null;
     }
   }, [summary?.ai_verdict]);
+
+  const appealBond = useMemo(() => {
+    if (!summary) {
+      return 0n;
+    }
+    const reward = BigInt(summary.reward_amount);
+    const tenth = reward / 10n;
+    return tenth > 0n ? tenth : 1n;
+  }, [summary]);
 
   const submitPr = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -135,6 +146,54 @@ export function BountyDetailPage() {
     }
   };
 
+  const submitAppeal = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!summary || !writeClient || !FACTORY_ADDRESS) {
+      setError("Connect a wallet and configure the contracts before appealing.");
+      return;
+    }
+    if (appealReason.trim().length < 10) {
+      setError("Appeal reason should explain what the first review missed.");
+      return;
+    }
+
+    setIsSubmitting(true);
+    setError(null);
+    setStatus("Posting appeal bond and triggering stricter review...");
+
+    try {
+      const escrowAddress = (await readClient.readContract({
+        address: FACTORY_ADDRESS,
+        functionName: factoryReadMethods.getBounty,
+        args: [BigInt(summary.bounty_id)],
+      })) as `0x${string}`;
+
+      const txHash = await writeClient.writeContract({
+        address: escrowAddress,
+        functionName: escrowWriteMethods.appeal,
+        args: [appealReason],
+        value: appealBond,
+      });
+
+      await writeClient.waitForTransactionReceipt({
+        hash: txHash,
+        status: TransactionStatus.ACCEPTED,
+        interval: 5_000,
+        retries: 60,
+      });
+
+      setStatus("Appeal submitted. Validators are re-running a stricter review.");
+      setIsAppealOpen(false);
+      setAppealReason("");
+      await refresh();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not appeal verdict");
+      setStatus(null);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   if (isLoading) {
     return (
       <section className="panel p-8">
@@ -180,7 +239,7 @@ export function BountyDetailPage() {
             <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-slate/80">{summary.rubric}</p>
           </div>
 
-          <div className="mt-6 flex flex-wrap gap-3">
+            <div className="mt-6 flex flex-wrap gap-3">
             <a
               href={summary.issue_url}
               target="_blank"
@@ -190,7 +249,7 @@ export function BountyDetailPage() {
               View issue
               <ExternalLink className="h-4 w-4" />
             </a>
-            {summary.pr_url ? (
+              {summary.pr_url ? (
               <a
                 href={summary.pr_url}
                 target="_blank"
@@ -200,9 +259,20 @@ export function BountyDetailPage() {
                 View PR
                 <ExternalLink className="h-4 w-4" />
               </a>
-            ) : null}
-          </div>
-        </article>
+              ) : null}
+              {summary.status === "REJECTED" &&
+              wallet.address &&
+              summary.submitter.toLowerCase() === wallet.address.toLowerCase() ? (
+                <button
+                  type="button"
+                  onClick={() => setIsAppealOpen(true)}
+                  className="rounded-full bg-ember px-4 py-2 text-sm font-semibold text-white"
+                >
+                  Appeal verdict
+                </button>
+              ) : null}
+            </div>
+          </article>
 
         <article className="panel p-8">
           <p className="text-sm uppercase tracking-[0.35em] text-slate/70">Submit Pull Request</p>
@@ -287,6 +357,44 @@ export function BountyDetailPage() {
           )}
         </section>
       </aside>
+
+      {isAppealOpen ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/45 px-4">
+          <div className="panel w-full max-w-xl p-8">
+            <p className="text-sm uppercase tracking-[0.35em] text-slate/70">Appeal Verdict</p>
+            <h2 className="mt-3 font-display text-3xl text-ink">Ask the AI jury for a stricter second look.</h2>
+            <p className="mt-4 text-sm leading-6 text-slate/80">
+              This appeal stakes {formatGenFromWei(appealBond)} and reruns review with stronger skepticism. Explain what
+              evidence the first pass missed.
+            </p>
+            <form onSubmit={submitAppeal} className="mt-6 space-y-4">
+              <textarea
+                value={appealReason}
+                onChange={(event) => setAppealReason(event.target.value)}
+                rows={6}
+                className="w-full rounded-[24px] border border-black/8 bg-white px-4 py-4 text-sm leading-6 outline-none"
+                placeholder="Example: the original rejection missed the regression test added in auth.spec.ts and the fix to the second vulnerable branch."
+              />
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="rounded-full bg-ember px-5 py-3 text-sm font-semibold text-white disabled:opacity-60"
+                >
+                  {isSubmitting ? "Appealing..." : "Submit appeal"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsAppealOpen(false)}
+                  className="rounded-full border border-black/10 bg-white px-5 py-3 text-sm font-semibold text-ink"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
