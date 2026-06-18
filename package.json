@@ -1,0 +1,19 @@
+{
+  "name": "codebounty-autopilot",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "deploy": "tsx scripts/deploy.ts",
+    "seed:demo": "tsx scripts/seed_demo.ts"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "genlayer-js": "^1.1.8"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}
+
