@@ -146,6 +146,88 @@ export function BountyDetailPage() {
     }
   };
 
+  const claimReward = async () => {
+    if (!summary || !writeClient || !FACTORY_ADDRESS) {
+      setError("Connect a wallet to claim this reward.");
+      return;
+    }
+
+    setIsSubmitting(true);
+    setError(null);
+    setStatus("Claiming reward from escrow...");
+
+    try {
+      const escrowAddress = (await readClient.readContract({
+        address: FACTORY_ADDRESS,
+        functionName: factoryReadMethods.getBounty,
+        args: [BigInt(summary.bounty_id)],
+      })) as `0x${string}`;
+
+      const txHash = await writeClient.writeContract({
+        address: escrowAddress,
+        functionName: escrowWriteMethods.claimReward,
+        args: [],
+        value: 0n,
+      });
+
+      await writeClient.waitForTransactionReceipt({
+        hash: txHash,
+        status: TransactionStatus.ACCEPTED,
+        interval: 5_000,
+        retries: 60,
+      });
+
+      setStatus("Reward paid. The escrow is now settled.");
+      await refresh();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not claim reward");
+      setStatus(null);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const refundCreator = async () => {
+    if (!summary || !writeClient || !FACTORY_ADDRESS) {
+      setError("Connect a wallet to refund this bounty.");
+      return;
+    }
+
+    setIsSubmitting(true);
+    setError(null);
+    setStatus("Refunding bounty back to creator...");
+
+    try {
+      const escrowAddress = (await readClient.readContract({
+        address: FACTORY_ADDRESS,
+        functionName: factoryReadMethods.getBounty,
+        args: [BigInt(summary.bounty_id)],
+      })) as `0x${string}`;
+
+      const txHash = await writeClient.writeContract({
+        address: escrowAddress,
+        functionName: escrowWriteMethods.refundCreator,
+        args: [],
+        value: 0n,
+      });
+
+      await writeClient.waitForTransactionReceipt({
+        hash: txHash,
+        status: TransactionStatus.ACCEPTED,
+        interval: 5_000,
+        retries: 60,
+      });
+
+      setStatus("Refund processed. The escrow is now settled.");
+      await refresh();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not refund bounty");
+      setStatus(null);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const submitAppeal = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!summary || !writeClient || !FACTORY_ADDRESS) {
@@ -269,6 +351,33 @@ export function BountyDetailPage() {
                   className="rounded-full bg-ember px-4 py-2 text-sm font-semibold text-white"
                 >
                   Appeal verdict
+                </button>
+              ) : null}
+              {summary.status === "APPROVED" &&
+              wallet.address &&
+              summary.submitter.toLowerCase() === wallet.address.toLowerCase() ? (
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => void claimReward()}
+                  className="rounded-full bg-pine px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+                >
+                  {isSubmitting ? "Claiming..." : "Claim reward"}
+                </button>
+              ) : null}
+              {(summary.status === "OPEN" ||
+                summary.status === "REJECTED" ||
+                summary.status === "ESCALATED") &&
+              wallet.address &&
+              summary.creator.toLowerCase() === wallet.address.toLowerCase() &&
+              Date.now() / 1000 > Number(summary.deadline_ts) ? (
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => void refundCreator()}
+                  className="rounded-full border border-ember/40 bg-white px-4 py-2 text-sm font-semibold text-ember disabled:opacity-60"
+                >
+                  {isSubmitting ? "Refunding..." : "Refund bounty"}
                 </button>
               ) : null}
             </div>

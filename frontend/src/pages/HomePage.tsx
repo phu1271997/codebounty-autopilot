@@ -13,7 +13,9 @@ export function HomePage() {
   const [rewardFloor, setRewardFloor] = useState("");
   const deferredRepoFilter = useDeferredValue(repoFilter);
 
-  const filteredBounties = bounties.filter((bounty: BountySummary) => {
+  const openBounties = bounties.filter((bounty: BountySummary) => bounty.status === "OPEN");
+
+  const filteredBounties = openBounties.filter((bounty: BountySummary) => {
     const repoMatches =
       deferredRepoFilter.trim() === "" ||
       bounty.repo_url.toLowerCase().includes(deferredRepoFilter.trim().toLowerCase()) ||
@@ -157,7 +159,17 @@ export function HomePage() {
         </section>
       ) : null}
 
-      {!isLoading && !error && filteredBounties.length === 0 ? (
+      {!isLoading && !error && filteredBounties.length === 0 && openBounties.length === 0 ? (
+        <section className="panel p-8">
+          <p className="text-sm uppercase tracking-[0.35em] text-slate/70">Empty Marketplace</p>
+          <h2 className="mt-3 font-display text-3xl text-ink">No open bounties on-chain right now.</h2>
+          <p className="mt-4 text-slate/75">
+            Fund the first bounty from the Create Bounty page, or check the Dashboard for closed and paid history.
+          </p>
+        </section>
+      ) : null}
+
+      {!isLoading && !error && filteredBounties.length === 0 && openBounties.length > 0 ? (
         <section className="panel p-8">
           <p className="text-sm uppercase tracking-[0.35em] text-slate/70">No Matches</p>
           <h2 className="mt-3 font-display text-3xl text-ink">No open bounties fit the current filters.</h2>

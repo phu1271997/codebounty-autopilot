@@ -147,14 +147,17 @@ npm run build
 ```
 
 ### Environment Variables
-Copy `.env.example` to `.env` and fill at least:
+Copy `.env.example` to `.env` for scripts and seeding. The frontend already ships with the studionet addresses baked into `frontend/src/lib/config.ts`, but you can override them per environment:
 
 ```bash
+# scripts (deploy.ts, seed_demo.ts)
 GENLAYER_PRIVATE_KEY=0x...
-GENLAYER_NETWORK=localnet
-VITE_GENLAYER_NETWORK=localnet
-VITE_FACTORY_ADDRESS=0x...
-VITE_REPUTATION_ADDRESS=0x...
+GENLAYER_NETWORK=studionet
+
+# frontend overrides (only if you redeploy contracts)
+VITE_GENLAYER_NETWORK=studionet
+VITE_FACTORY_ADDRESS=0x503d4628ffD646cD33e4fc4d5Df7Fd8C025e5795
+VITE_REPUTATION_ADDRESS=0xb278596b9614d4ECfEeDC5EE895E6E3bF31c8d9D
 ```
 
 ## Deployment Guide
@@ -201,8 +204,18 @@ npm run dev
 See `DEMO_VIDEO.md`.
 
 ## Live Links
-- Demo URL: `TBD`
+- Live app: https://codebounty-autopilot.vercel.app
+- Network: **studionet** (GenLayer Studio hosted)
+- Factory contract: [`0x503d4628ffD646cD33e4fc4d5Df7Fd8C025e5795`](https://explorer-studio.genlayer.com/address/0x503d4628ffD646cD33e4fc4d5Df7Fd8C025e5795)
+- Reputation contract: [`0xb278596b9614d4ECfEeDC5EE895E6E3bF31c8d9D`](https://explorer-studio.genlayer.com/address/0xb278596b9614d4ECfEeDC5EE895E6E3bF31c8d9D)
 - Demo Video: `TBD`
+
+## Live App Test Flow
+1. Add the GenLayer Studio Network to MetaMask (chainId `0xF1EF` / `61999`, RPC `https://studio.genlayer.com/api`, symbol `GEN`).
+2. Fund your MetaMask address from the Studio Accounts panel — do NOT use the testnet faucet, it targets a different network.
+3. Open the live app, connect MetaMask, and switch to the GenLayer Studio Network when prompted.
+4. Browse the marketplace, then submit a real GitHub PR URL for an existing bounty and watch the AI jury deliberate.
+5. Rejected verdicts unlock the appeal modal (10% bond); approved verdicts unlock the Claim Reward button.
 
 ## Project Structure
 ```text
@@ -231,3 +244,6 @@ tests/
 - Cross-chain bounty funding
 - Reputation weighting by repo quality
 - Private repo proof workflows
+
+## Known Runtime Note
+`gl.vm.run_nondet_unsafe` is used for the leader/validator pair because the current Studio build does not expose the sandboxed `gl.vm.run_nondet` variant. This is a runtime constraint, not a design choice — the validator still enforces semantic equivalence through `gl.eq_principle.prompt_comparative`.

@@ -19,6 +19,8 @@ type HookState = {
   refresh: () => Promise<void>;
 };
 
+const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
+
 export function useBounties(readClient: ReadClient | null): HookState {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -36,31 +38,47 @@ export function useBounties(readClient: ReadClient | null): HookState {
     setError(null);
 
     try {
-      const openIds = (await readClient.readContract({
+      const total = (await readClient.readContract({
         address: FACTORY_ADDRESS,
-        functionName: factoryReadMethods.listOpenBounties,
+        functionName: factoryReadMethods.getBountyCount,
         args: [],
-      })) as bigint[];
+      })) as bigint;
+
+      const totalNumber = Number(total);
+      if (totalNumber === 0) {
+        setBounties([]);
+        return;
+      }
+
+      const ids = Array.from({ length: totalNumber }, (_, index) => BigInt(index));
 
       const nextBounties = await Promise.all(
-        openIds.map(async (bountyId) => {
-          const escrowAddress = (await readClient.readContract({
-            address: FACTORY_ADDRESS as `0x${string}`,
-            functionName: factoryReadMethods.getBounty,
-            args: [bountyId],
-          })) as `0x${string}`;
+        ids.map(async (bountyId) => {
+          try {
+            const escrowAddress = (await readClient.readContract({
+              address: FACTORY_ADDRESS as `0x${string}`,
+              functionName: factoryReadMethods.getBounty,
+              args: [bountyId],
+            })) as `0x${string}`;
 
-          const summaryJson = (await readClient.readContract({
-            address: escrowAddress,
-            functionName: escrowReadMethods.getSummary,
-            args: [],
-          })) as string;
+            if (!escrowAddress || escrowAddress.toLowerCase() === ZERO_ADDRESS) {
+              return null;
+            }
 
-          return JSON.parse(summaryJson) as BountySummary;
+            const summaryJson = (await readClient.readContract({
+              address: escrowAddress,
+              functionName: escrowReadMethods.getSummary,
+              args: [],
+            })) as string;
+
+            return JSON.parse(summaryJson) as BountySummary;
+          } catch {
+            return null;
+          }
         }),
       );
 
-      setBounties(nextBounties);
+      setBounties(nextBounties.filter((entry): entry is BountySummary => entry !== null));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not load bounties from GenLayer");
     } finally {
