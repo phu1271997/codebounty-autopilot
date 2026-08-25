@@ -51,37 +51,36 @@ export function useBounties(readClient: ReadClient | null): HookState {
         return;
       }
 
-      const ids = Array.from({ length: totalNumber }, (_, index) => BigInt(index));
+      const nextBounties: BountySummary[] = [];
+      for (let index = 0; index < totalNumber; index += 1) {
+        const bountyId = BigInt(index);
+        try {
+          const escrowAddressRaw = (await readClient.readContract({
+            address: FACTORY_ADDRESS as `0x${string}`,
+            functionName: factoryReadMethods.getBounty,
+            args: [bountyId],
+          })) as `0x${string}`;
 
-      const nextBounties = await Promise.all(
-        ids.map(async (bountyId) => {
-          try {
-            const escrowAddressRaw = (await readClient.readContract({
-              address: FACTORY_ADDRESS as `0x${string}`,
-              functionName: factoryReadMethods.getBounty,
-              args: [bountyId],
-            })) as `0x${string}`;
-
-            if (!escrowAddressRaw || escrowAddressRaw.toLowerCase() === ZERO_ADDRESS) {
-              return null;
-            }
-
-            const escrowAddress = getAddress(escrowAddressRaw);
-
-            const summaryJson = (await readClient.readContract({
-              address: escrowAddress,
-              functionName: escrowReadMethods.getSummary,
-              args: [],
-            })) as string;
-
-            return JSON.parse(summaryJson) as BountySummary;
-          } catch {
-            return null;
+          if (!escrowAddressRaw || escrowAddressRaw.toLowerCase() === ZERO_ADDRESS) {
+            continue;
           }
-        }),
-      );
 
-      setBounties(nextBounties.filter((entry): entry is BountySummary => entry !== null));
+          const escrowAddress = getAddress(escrowAddressRaw);
+
+          const summaryJson = (await readClient.readContract({
+            address: escrowAddress,
+            functionName: escrowReadMethods.getSummary,
+            args: [],
+          })) as string;
+
+          nextBounties.push(JSON.parse(summaryJson) as BountySummary);
+        } catch {
+          // skip individual failures — keep whatever loaded so far
+        }
+        await new Promise((resolve) => setTimeout(resolve, 150));
+      }
+
+      setBounties(nextBounties);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not load bounties from GenLayer");
     } finally {

@@ -35,14 +35,14 @@ export function DashboardPage() {
           args: [],
         })) as bigint;
 
-        const ids = Array.from({ length: Number(total) }, (_, index) => BigInt(index));
-        const nextBounties = await Promise.all(
-          ids.map(async (id) => {
+        const nextBounties: BountySummary[] = [];
+        for (let index = 0; index < Number(total); index += 1) {
+          try {
             const escrowAddress = getAddress(
               (await readClient.readContract({
                 address: FACTORY_ADDRESS as `0x${string}`,
                 functionName: factoryReadMethods.getBounty,
-                args: [id],
+                args: [BigInt(index)],
               })) as `0x${string}`,
             );
 
@@ -52,9 +52,12 @@ export function DashboardPage() {
               args: [],
             })) as string;
 
-            return JSON.parse(summaryJson) as BountySummary;
-          }),
-        );
+            nextBounties.push(JSON.parse(summaryJson) as BountySummary);
+          } catch {
+            // ignore individual failures — keep the ones that loaded
+          }
+          await new Promise((resolve) => setTimeout(resolve, 150));
+        }
 
         setBounties(nextBounties);
 
