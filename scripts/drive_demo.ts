@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { getAddress } from "viem";
 import { createAccount, createClient } from "genlayer-js";
 import { studionet } from "genlayer-js/chains";
 import type { TransactionHash } from "genlayer-js/types";
@@ -48,11 +49,12 @@ async function waitAccepted(hash: `0x${string}`) {
 }
 
 async function getEscrow(bountyId: number): Promise<`0x${string}`> {
-  return (await readClient.readContract({
+  const raw = (await readClient.readContract({
     address: FACTORY,
     functionName: "get_bounty",
     args: [BigInt(bountyId)],
   })) as `0x${string}`;
+  return getAddress(raw);
 }
 
 async function drive(sub: Submission) {

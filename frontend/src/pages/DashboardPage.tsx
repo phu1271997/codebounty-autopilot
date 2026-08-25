@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { getAddress } from "viem";
 import { Link } from "react-router-dom";
 import { useGenLayer } from "@/hooks/useGenLayer";
 import { FACTORY_ADDRESS, REPUTATION_ADDRESS } from "@/lib/config";
@@ -37,11 +38,13 @@ export function DashboardPage() {
         const ids = Array.from({ length: Number(total) }, (_, index) => BigInt(index));
         const nextBounties = await Promise.all(
           ids.map(async (id) => {
-            const escrowAddress = (await readClient.readContract({
-              address: FACTORY_ADDRESS as `0x${string}`,
-              functionName: factoryReadMethods.getBounty,
-              args: [id],
-            })) as `0x${string}`;
+            const escrowAddress = getAddress(
+              (await readClient.readContract({
+                address: FACTORY_ADDRESS as `0x${string}`,
+                functionName: factoryReadMethods.getBounty,
+                args: [id],
+              })) as `0x${string}`,
+            );
 
             const summaryJson = (await readClient.readContract({
               address: escrowAddress,

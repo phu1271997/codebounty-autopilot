@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ExternalLink, LoaderCircle } from "lucide-react";
+import { getAddress } from "viem";
 import { TransactionStatus } from "genlayer-js/types";
 import { useParams } from "react-router-dom";
 import { useGenLayer } from "@/hooks/useGenLayer";
@@ -32,11 +33,13 @@ export function BountyDetailPage() {
     setError(null);
 
     try {
-      const escrowAddress = (await readClient.readContract({
-        address: FACTORY_ADDRESS,
-        functionName: factoryReadMethods.getBounty,
-        args: [BigInt(bountyId)],
-      })) as `0x${string}`;
+      const escrowAddress = getAddress(
+        (await readClient.readContract({
+          address: FACTORY_ADDRESS,
+          functionName: factoryReadMethods.getBounty,
+          args: [BigInt(bountyId)],
+        })) as `0x${string}`,
+      );
 
       const summaryJson = (await readClient.readContract({
         address: escrowAddress,
@@ -99,11 +102,13 @@ export function BountyDetailPage() {
     setStatus("Submitting PR to the escrow...");
 
     try {
-      const escrowAddress = (await readClient.readContract({
-        address: FACTORY_ADDRESS,
-        functionName: factoryReadMethods.getBounty,
-        args: [BigInt(summary.bounty_id)],
-      })) as `0x${string}`;
+      const escrowAddress = getAddress(
+        (await readClient.readContract({
+          address: FACTORY_ADDRESS,
+          functionName: factoryReadMethods.getBounty,
+          args: [BigInt(summary.bounty_id)],
+        })) as `0x${string}`,
+      );
 
       const submitHash = await writeClient.writeContract({
         address: escrowAddress,
@@ -157,11 +162,13 @@ export function BountyDetailPage() {
     setStatus("Claiming reward from escrow...");
 
     try {
-      const escrowAddress = (await readClient.readContract({
-        address: FACTORY_ADDRESS,
-        functionName: factoryReadMethods.getBounty,
-        args: [BigInt(summary.bounty_id)],
-      })) as `0x${string}`;
+      const escrowAddress = getAddress(
+        (await readClient.readContract({
+          address: FACTORY_ADDRESS,
+          functionName: factoryReadMethods.getBounty,
+          args: [BigInt(summary.bounty_id)],
+        })) as `0x${string}`,
+      );
 
       const txHash = await writeClient.writeContract({
         address: escrowAddress,
@@ -198,11 +205,13 @@ export function BountyDetailPage() {
     setStatus("Refunding bounty back to creator...");
 
     try {
-      const escrowAddress = (await readClient.readContract({
-        address: FACTORY_ADDRESS,
-        functionName: factoryReadMethods.getBounty,
-        args: [BigInt(summary.bounty_id)],
-      })) as `0x${string}`;
+      const escrowAddress = getAddress(
+        (await readClient.readContract({
+          address: FACTORY_ADDRESS,
+          functionName: factoryReadMethods.getBounty,
+          args: [BigInt(summary.bounty_id)],
+        })) as `0x${string}`,
+      );
 
       const txHash = await writeClient.writeContract({
         address: escrowAddress,
@@ -244,11 +253,13 @@ export function BountyDetailPage() {
     setStatus("Posting appeal bond and triggering stricter review...");
 
     try {
-      const escrowAddress = (await readClient.readContract({
-        address: FACTORY_ADDRESS,
-        functionName: factoryReadMethods.getBounty,
-        args: [BigInt(summary.bounty_id)],
-      })) as `0x${string}`;
+      const escrowAddress = getAddress(
+        (await readClient.readContract({
+          address: FACTORY_ADDRESS,
+          functionName: factoryReadMethods.getBounty,
+          args: [BigInt(summary.bounty_id)],
+        })) as `0x${string}`,
+      );
 
       const txHash = await writeClient.writeContract({
         address: escrowAddress,

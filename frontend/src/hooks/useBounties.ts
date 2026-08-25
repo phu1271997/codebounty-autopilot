@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { getAddress } from "viem";
 import type { CalldataEncodable } from "genlayer-js/types";
 import { FACTORY_ADDRESS } from "@/lib/config";
 import { escrowReadMethods, factoryReadMethods } from "@/lib/contracts";
@@ -55,15 +56,17 @@ export function useBounties(readClient: ReadClient | null): HookState {
       const nextBounties = await Promise.all(
         ids.map(async (bountyId) => {
           try {
-            const escrowAddress = (await readClient.readContract({
+            const escrowAddressRaw = (await readClient.readContract({
               address: FACTORY_ADDRESS as `0x${string}`,
               functionName: factoryReadMethods.getBounty,
               args: [bountyId],
             })) as `0x${string}`;
 
-            if (!escrowAddress || escrowAddress.toLowerCase() === ZERO_ADDRESS) {
+            if (!escrowAddressRaw || escrowAddressRaw.toLowerCase() === ZERO_ADDRESS) {
               return null;
             }
+
+            const escrowAddress = getAddress(escrowAddressRaw);
 
             const summaryJson = (await readClient.readContract({
               address: escrowAddress,
