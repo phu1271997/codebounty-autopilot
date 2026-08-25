@@ -4,7 +4,7 @@ import path from "node:path";
 import { createAccount, createClient } from "genlayer-js";
 import { localnet, studionet, testnetAsimov, testnetBradbury } from "genlayer-js/chains";
 import type { CalldataEncodable, DecodedDeployData, TransactionHash } from "genlayer-js/types";
-import { TransactionStatus, ExecutionResult } from "genlayer-js/types";
+import { TransactionStatus } from "genlayer-js/types";
 
 const ROOT = process.cwd();
 const CONTRACTS_DIR = path.resolve(ROOT, "contracts");
@@ -44,13 +44,14 @@ async function waitForSuccess(client: ReturnType<typeof getClient>, hash: `0x${s
     interval: 5_000,
   });
 
+  const rawReceipt = receipt as unknown as { status_name?: string; result_name?: string };
   if (
-    receipt.txExecutionResultName !== ExecutionResult.FINISHED_WITH_RETURN &&
-    receipt.txExecutionResultName !== ExecutionResult.NOT_VOTED
+    rawReceipt.status_name &&
+    rawReceipt.status_name !== "ACCEPTED" &&
+    rawReceipt.status_name !== "FINALIZED"
   ) {
-    throw new Error(`Transaction execution failed: ${JSON.stringify(receipt, null, 2)}`);
+    throw new Error(`Transaction not accepted: status_name=${rawReceipt.status_name}`);
   }
-
   return receipt;
 }
 

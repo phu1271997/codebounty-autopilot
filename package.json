@@ -4,7 +4,9 @@
   "type": "module",
   "scripts": {
     "deploy": "tsx scripts/deploy.ts",
-    "seed:demo": "tsx scripts/seed_demo.ts"
+    "seed:demo": "tsx scripts/seed_demo.ts",
+    "seed:real": "tsx scripts/seed_real.ts",
+    "drive:demo": "tsx scripts/drive_demo.ts"
   },
   "dependencies": {
     "dotenv": "^16.4.7",

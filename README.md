@@ -156,8 +156,8 @@ GENLAYER_NETWORK=studionet
 
 # frontend overrides (only if you redeploy contracts)
 VITE_GENLAYER_NETWORK=studionet
-VITE_FACTORY_ADDRESS=0x503d4628ffD646cD33e4fc4d5Df7Fd8C025e5795
-VITE_REPUTATION_ADDRESS=0xb278596b9614d4ECfEeDC5EE895E6E3bF31c8d9D
+VITE_FACTORY_ADDRESS=0x83923F679629Da0B91E41fa36FdD1ed9043b9B0d
+VITE_REPUTATION_ADDRESS=0xA4BA9646851012a83d2ed87Cdc90B70190398849
 ```
 
 ## Deployment Guide
@@ -206,8 +206,8 @@ See `DEMO_VIDEO.md`.
 ## Live Links
 - Live app: https://codebounty-autopilot.vercel.app
 - Network: **studionet** (GenLayer Studio hosted)
-- Factory contract: [`0x503d4628ffD646cD33e4fc4d5Df7Fd8C025e5795`](https://explorer-studio.genlayer.com/address/0x503d4628ffD646cD33e4fc4d5Df7Fd8C025e5795)
-- Reputation contract: [`0xb278596b9614d4ECfEeDC5EE895E6E3bF31c8d9D`](https://explorer-studio.genlayer.com/address/0xb278596b9614d4ECfEeDC5EE895E6E3bF31c8d9D)
+- Factory contract: [`0x83923F679629Da0B91E41fa36FdD1ed9043b9B0d`](https://explorer-studio.genlayer.com/address/0x83923F679629Da0B91E41fa36FdD1ed9043b9B0d)
+- Reputation contract: [`0xA4BA9646851012a83d2ed87Cdc90B70190398849`](https://explorer-studio.genlayer.com/address/0xA4BA9646851012a83d2ed87Cdc90B70190398849)
 - Demo Video: `TBD`
 
 ## Live App Test Flow

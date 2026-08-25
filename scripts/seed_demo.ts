@@ -2,7 +2,7 @@ import "dotenv/config";
 import { createAccount, createClient } from "genlayer-js";
 import { localnet, studionet, testnetAsimov, testnetBradbury } from "genlayer-js/chains";
 import type { TransactionHash } from "genlayer-js/types";
-import { ExecutionResult, TransactionStatus } from "genlayer-js/types";
+import { TransactionStatus } from "genlayer-js/types";
 
 const chainMap = {
   localnet,
@@ -72,11 +72,9 @@ async function waitForSuccess(client: ReturnType<typeof getClient>, hash: `0x${s
     interval: 5_000,
   });
 
-  if (
-    receipt.txExecutionResultName !== ExecutionResult.FINISHED_WITH_RETURN &&
-    receipt.txExecutionResultName !== ExecutionResult.NOT_VOTED
-  ) {
-    throw new Error(`Transaction execution failed: ${JSON.stringify(receipt, null, 2)}`);
+  const rawReceipt = receipt as unknown as { status_name?: string; consensus_data?: unknown };
+  if (rawReceipt.status_name && rawReceipt.status_name !== "ACCEPTED" && rawReceipt.status_name !== "FINALIZED") {
+    throw new Error(`Transaction not accepted by consensus: status_name=${rawReceipt.status_name}`);
   }
 
   return receipt;

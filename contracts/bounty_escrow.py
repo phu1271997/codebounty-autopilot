@@ -5,15 +5,6 @@ import json
 from datetime import datetime, timezone
 
 
-@gl.evm.contract_interface
-class ChainRecipient:
-    class View:
-        pass
-
-    class Write:
-        pass
-
-
 @gl.contract_interface
 class ReputationLedger:
     class View:
@@ -305,7 +296,7 @@ Return JSON exactly:
 
         payout = self._payout_value()
         self.status = "PAID"
-        ChainRecipient(self.submitter).emit_transfer(value=payout)
+        gl.get_contract_at(self.submitter).emit_transfer(value=payout)
 
     @gl.public.write
     def refund_creator(self) -> None:
@@ -319,7 +310,7 @@ Return JSON exactly:
             raise gl.vm.UserError("Active or approved submissions cannot be refunded")
 
         self.status = "REFUNDED"
-        ChainRecipient(self.creator).emit_transfer(value=self.balance)
+        gl.get_contract_at(self.creator).emit_transfer(value=self.balance)
 
     @gl.public.view
     def get_status(self) -> str:
