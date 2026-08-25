@@ -207,20 +207,22 @@ Return JSON exactly:
             return gl.nondet.exec_prompt(prompt, response_format="json")
 
         def validator_fn(leader_result):
-            principle = (
-                "Two reviews agree if and only if: "
-                "(1) they reach the SAME final verdict (APPROVED/REJECTED/NEEDS_HUMAN), AND "
-                "(2) their total_score is within ±15 points, AND "
-                "(3) both identify substantially the same red_flags or both find none. "
-                "The exact wording of 'reasoning' is allowed to differ."
-            )
-            if extra_strict:
-                principle = principle + " In appeal rounds, validators should prefer rejection unless evidence is clearly strong."
+            try:
+                if isinstance(leader_result, gl.vm.Return):
+                    leader_payload = leader_result.calldata
+                else:
+                    leader_payload = leader_result
+                leader_verdict = leader_payload.get("verdict", "")
+            except Exception:
+                return False
 
-            return gl.eq_principle.prompt_comparative(
-                leader_result,
-                principle=principle,
-            )
+            try:
+                mine = leader_fn()
+                my_verdict = mine.get("verdict", "")
+            except Exception:
+                return False
+
+            return leader_verdict == my_verdict
 
         verdict = gl.vm.run_nondet_unsafe(leader_fn, validator_fn)
         self.ai_verdict = json.dumps(verdict)

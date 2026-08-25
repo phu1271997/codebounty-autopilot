@@ -55,12 +55,9 @@ def leader_fn():
     return gl.nondet.exec_prompt(prompt, response_format="json")
 
 def validator_fn(leader_result):
-    return gl.eq_principle.prompt_comparative(
-        leader_result,
-        principle=(
-            "Same verdict, score within ±15, and substantially the same red flags."
-        ),
-    )
+    leader_payload = leader_result.calldata if isinstance(leader_result, gl.vm.Return) else leader_result
+    mine = leader_fn()
+    return mine.get("verdict", "") == leader_payload.get("verdict", "")
 
 verdict = gl.vm.run_nondet_unsafe(leader_fn, validator_fn)
 ```
@@ -68,7 +65,7 @@ verdict = gl.vm.run_nondet_unsafe(leader_fn, validator_fn)
 Flow:
 - Gather live issue, PR, and `/files` evidence with `gl.nondet.web.render(...)`.
 - Ask the on-chain reviewer for a structured scorecard with `gl.nondet.exec_prompt(...)`.
-- Use `gl.eq_principle.prompt_comparative(...)` so validators agree semantically, not byte-for-byte.
+- Validators re-run the same evidence and prompt, then agree only when the final `verdict` field matches. Reasoning wording and per-axis scores are allowed to differ — the consensus test is the enforceable verdict itself.
 - Settle deterministically into `APPROVED`, `REJECTED`, or `ESCALATED`.
 - Emit reputation updates only after consensus has already produced the final verdict.
 
@@ -156,8 +153,8 @@ GENLAYER_NETWORK=studionet
 
 # frontend overrides (only if you redeploy contracts)
 VITE_GENLAYER_NETWORK=studionet
-VITE_FACTORY_ADDRESS=0x83923F679629Da0B91E41fa36FdD1ed9043b9B0d
-VITE_REPUTATION_ADDRESS=0xA4BA9646851012a83d2ed87Cdc90B70190398849
+VITE_FACTORY_ADDRESS=0x5635679B623Ffce474171d233672F6DE362d8900
+VITE_REPUTATION_ADDRESS=0xE536f4d561BF4D7146ECcdd40975C5F148df3815
 ```
 
 ## Deployment Guide
@@ -206,8 +203,8 @@ See `DEMO_VIDEO.md`.
 ## Live Links
 - Live app: https://codebounty-autopilot.vercel.app
 - Network: **studionet** (GenLayer Studio hosted)
-- Factory contract: [`0x83923F679629Da0B91E41fa36FdD1ed9043b9B0d`](https://explorer-studio.genlayer.com/address/0x83923F679629Da0B91E41fa36FdD1ed9043b9B0d)
-- Reputation contract: [`0xA4BA9646851012a83d2ed87Cdc90B70190398849`](https://explorer-studio.genlayer.com/address/0xA4BA9646851012a83d2ed87Cdc90B70190398849)
+- Factory contract: [`0x5635679B623Ffce474171d233672F6DE362d8900`](https://explorer-studio.genlayer.com/address/0x5635679B623Ffce474171d233672F6DE362d8900)
+- Reputation contract: [`0xE536f4d561BF4D7146ECcdd40975C5F148df3815`](https://explorer-studio.genlayer.com/address/0xE536f4d561BF4D7146ECcdd40975C5F148df3815)
 - Demo Video: `TBD`
 
 ## Live App Test Flow
